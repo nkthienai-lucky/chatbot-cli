@@ -40,9 +40,10 @@ Giới hạn chi phí/an toàn (tuỳ chọn, áp dụng cho cả CLI và demo; 
 
 | Biến | Mặc định | Ý nghĩa |
 |---|---|---|
-| `LLM_MAX_TOKENS` | `1024` | Tối đa token mỗi câu trả lời (model suy luận như qwen3.5 có thể tính cả token "nghĩ" vào đây; tăng nếu câu trả lời bị rỗng) |
+| `LLM_MAX_TOKENS` | `4096` | Tối đa token mỗi câu trả lời (model suy luận như qwen3.5 có thể tính cả token "nghĩ" vào đây; tăng nếu câu trả lời bị rỗng) |
 | `LLM_TIMEOUT` | `120` | Timeout request tới API (giây), không tự thử lại. Model local nạp lần đầu có thể mất hơn 1 phút |
 | `LLM_MAX_INPUT_CHARS` | `4000` | Tin nhắn dài hơn bị từ chối |
+| `LLM_REASONING_EFFORT` | `none` với Ollama local, bỏ trống với backend khác | `none`/`low`/`medium`/`high`, hoặc `default` để không gửi. Tắt phần "nghĩ" của model suy luận (qwen3.5) để không hết token mà không có câu trả lời |
 | `LLM_MAX_HISTORY_TURNS` | `20` | Chỉ gửi N lượt hội thoại gần nhất |
 
 Biến env để trống được coi như chưa đặt (dùng mặc định).

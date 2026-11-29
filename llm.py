@@ -56,11 +56,15 @@ def build_messages(system: str, history: list[dict], message: str) -> list[dict]
 
 
 def _create_stream(messages: list[dict], model: str | None = None):
+    extra = {}
+    if CONFIG.get("reasoning_effort"):
+        extra["extra_body"] = {"reasoning_effort": CONFIG["reasoning_effort"]}
     return client.chat.completions.create(
         model=model or CONFIG["model"],
         messages=messages,
         stream=True,
         max_tokens=CONFIG["max_tokens"],
+        **extra,
     )
 
 
@@ -69,6 +73,12 @@ def _delta(chunk) -> str | None:
     if not chunk.choices:
         return None
     return chunk.choices[0].delta.content
+
+
+EMPTY_MSG = (
+    "[Model không trả về nội dung — có thể đã dùng hết LLM_MAX_TOKENS cho phần suy luận. "
+    "Hãy tăng LLM_MAX_TOKENS rồi thử lại.]"
+)
 
 
 def stream_chat(messages: list[dict], echo: bool = True, model: str | None = None) -> str:
@@ -83,12 +93,19 @@ def stream_chat(messages: list[dict], echo: bool = True, model: str | None = Non
             if echo:
                 print(delta, end="", flush=True)  # stream mượt = flush từng mảnh
             parts.append(delta)
-    return "".join(parts)
+    text = "".join(parts)
+    if not text.strip() and echo:
+        print(EMPTY_MSG, end="", flush=True)
+    return text
 
 
 def stream_chat_plain(messages: list[dict], model: str | None = None):
     """Yield từng token — dùng cho UI hiển thị dần (Gradio)."""
+    produced = False
     for chunk in _create_stream(messages, model):
         delta = _delta(chunk)
         if delta:
+            produced = True
             yield delta
+    if not produced:
+        yield EMPTY_MSG

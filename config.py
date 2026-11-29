@@ -22,13 +22,23 @@ def _int(key: str, default: int, minimum: int = 1) -> int:
     return value if value >= minimum else default
 
 
+def _reasoning_effort(base_url: str) -> str | None:
+    """Model suy luận (qwen3.5...) đốt hết max_tokens cho phần "nghĩ". Ollama local: tắt mặc định;
+    backend khác: chỉ gửi khi đặt LLM_REASONING_EFFORT (none/low/medium/high)."""
+    value = (os.getenv("LLM_REASONING_EFFORT") or "").strip().lower()
+    if value:
+        return None if value == "default" else value
+    return "none" if ":11434" in base_url else None
+
+
 CONFIG = {
     "base_url": os.getenv("LLM_BASE_URL") or "http://localhost:11434/v1",
     "api_key": os.getenv("LLM_API_KEY") or "ollama",
     "model": os.getenv("LLM_MODEL") or "qwen3.5:9b",
     "system": os.getenv("LLM_SYSTEM") or "Bạn là trợ lý hữu ích, trả lời bằng tiếng Việt.",
-    "max_tokens": _int("LLM_MAX_TOKENS", 1024),  # giới hạn độ dài câu trả lời
+    "max_tokens": _int("LLM_MAX_TOKENS", 4096),  # giới hạn độ dài câu trả lời
     "timeout": _int("LLM_TIMEOUT", 120),  # giây
     "max_input_chars": _int("LLM_MAX_INPUT_CHARS", 4000),
     "max_history_turns": _int("LLM_MAX_HISTORY_TURNS", 20),
 }
+CONFIG["reasoning_effort"] = _reasoning_effort(CONFIG["base_url"])

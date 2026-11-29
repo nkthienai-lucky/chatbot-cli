@@ -203,3 +203,10 @@ def test_respond_ignores_empty_message(monkeypatch):
 
     monkeypatch.setattr(app, "stream_chat_plain", lambda *a, **k: pytest.fail("must not call API"))
     assert list(app.respond("   ", [])) == []
+
+
+def test_empty_stream_reports_token_budget_hint(monkeypatch):
+    # Reasoning models can spend the whole max_tokens on thinking and emit no content.
+    monkeypatch.setattr(llm, "_create_stream", lambda m, model=None: iter([_chunk(None)]))
+    assert list(llm.stream_chat_plain([])) == [llm.EMPTY_MSG]
+    assert llm.stream_chat([], echo=False) == ""

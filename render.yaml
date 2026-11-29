@@ -15,7 +15,7 @@ services:
       - key: LLM_SYSTEM
         sync: false # tuỳ chọn; bỏ trống = system prompt mặc định
       - key: LLM_MAX_TOKENS
-        value: "1024"
+        value: "4096"
       - key: LLM_MAX_INPUT_CHARS
         value: "4000"
       - key: LLM_TIMEOUT
