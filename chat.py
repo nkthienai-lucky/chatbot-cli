@@ -10,11 +10,11 @@ for stream in (sys.stdout, sys.stdin):
         pass
 
 from config import CONFIG
-from llm import stream_chat
+from llm import TOO_LONG_MSG, build_messages, stream_chat, trim_history
 
 
 def chat_loop(system: str, model: str | None = None) -> None:
-    history: list[dict] = [{"role": "system", "content": system}]
+    history: list[dict] = []  # chỉ user/assistant; system thêm khi gửi
     print(f"[backend: {CONFIG['base_url']} | model: {model or CONFIG['model']}]")
     print("Nhập câu hỏi (exit/quit để thoát).\n")
     while True:
@@ -26,16 +26,25 @@ def chat_loop(system: str, model: str | None = None) -> None:
             continue
         if question.lower() in {"exit", "quit"}:
             break
-        history.append({"role": "user", "content": question})
+        if len(question) > CONFIG["max_input_chars"]:
+            print(f"[{TOO_LONG_MSG.format(limit=CONFIG['max_input_chars'])}]")
+            continue
+        messages = build_messages(system, history, question)
         print("Bot: ", end="", flush=True)
         try:
-            answer = stream_chat(history, echo=True, model=model)
+            answer = stream_chat(messages, echo=True, model=model)
+        except KeyboardInterrupt:  # Ctrl+C khi đang stream: bỏ lượt, hỏi lại được
+            print("\n[Đã dừng]")
+            continue
         except Exception as exc:  # API chết / sai key / model không tồn tại
             print(f"\n[Lỗi: {exc}]")
-            history.pop()  # bỏ lượt user chưa có câu trả lời, hỏi lại được
             continue
         print()
-        history.append({"role": "assistant", "content": answer})
+        history += [
+            {"role": "user", "content": question},
+            {"role": "assistant", "content": answer},
+        ]
+        history = trim_history(history)
 
 
 if __name__ == "__main__":

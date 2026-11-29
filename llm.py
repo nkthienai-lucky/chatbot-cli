@@ -3,7 +3,53 @@ from openai import OpenAI
 
 from config import CONFIG
 
-client = OpenAI(base_url=CONFIG["base_url"], api_key=CONFIG["api_key"])
+client = OpenAI(
+    base_url=CONFIG["base_url"],
+    api_key=CONFIG["api_key"],
+    timeout=CONFIG["timeout"],
+)
+
+TOO_LONG_MSG = "Tin nhắn quá dài (tối đa {limit} ký tự). Vui lòng rút gọn rồi gửi lại."
+
+
+def content_text(content) -> str:
+    """Chuẩn hoá content của Gradio (str, list các part, file...) thành chuỗi."""
+    if content is None:
+        return ""
+    if isinstance(content, str):
+        return content
+    if isinstance(content, dict):
+        content = [content]
+    if isinstance(content, (list, tuple)):
+        texts = []
+        for part in content:
+            if isinstance(part, str):
+                texts.append(part)
+            elif isinstance(part, dict) and part.get("type") == "text":
+                texts.append(str(part.get("text") or ""))
+        return "\n".join(t for t in texts if t)
+    return ""
+
+
+def trim_history(history: list[dict], max_turns: int | None = None) -> list[dict]:
+    """Giữ N lượt gần nhất (1 lượt = user + assistant ≈ 2 message)."""
+    n = (CONFIG["max_history_turns"] if max_turns is None else max_turns) * 2
+    return history[-n:] if n > 0 else []
+
+
+def build_messages(system: str, history: list[dict], message: str) -> list[dict]:
+    """system + lịch sử đã lọc (chỉ user/assistant, content là chuỗi) + câu hỏi mới."""
+    clean = [
+        {"role": m["role"], "content": content_text(m.get("content"))}
+        for m in history
+        if m.get("role") in ("user", "assistant")
+    ]
+    clean = [m for m in clean if m["content"]]
+    return [
+        {"role": "system", "content": system},
+        *trim_history(clean),
+        {"role": "user", "content": message},
+    ]
 
 
 def _create_stream(messages: list[dict], model: str | None = None):
@@ -11,6 +57,7 @@ def _create_stream(messages: list[dict], model: str | None = None):
         model=model or CONFIG["model"],
         messages=messages,
         stream=True,
+        max_tokens=CONFIG["max_tokens"],
     )
 
 

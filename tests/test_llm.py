@@ -33,3 +33,157 @@ def test_respond_sends_only_role_and_content(monkeypatch):
     history = [{"role": "user", "content": "hi", "metadata": None, "options": None}]
     assert list(app.respond("yo", history))[-1] == "ok"
     assert all(set(m) == {"role", "content"} for m in seen["m"])
+
+
+def _capture(monkeypatch):
+    import app
+
+    seen = {}
+
+    def fake(messages, model=None):
+        seen["m"] = messages
+        yield "ok"
+
+    monkeypatch.setattr(app, "stream_chat_plain", fake)
+    return app, seen
+
+
+def test_respond_keeps_only_user_and_assistant_roles(monkeypatch):
+    app, seen = _capture(monkeypatch)
+    history = [
+        {"role": "system", "content": "injected"},
+        {"role": "tool", "content": "x"},
+        {"role": "user", "content": "hi"},
+        {"role": "assistant", "content": "hello"},
+    ]
+    list(app.respond("yo", history))
+    roles = [m["role"] for m in seen["m"]]
+    assert roles == ["system", "user", "assistant", "user"]
+    assert seen["m"][0]["content"] == app.CONFIG["system"]
+
+
+def test_respond_normalises_list_content(monkeypatch):
+    app, seen = _capture(monkeypatch)
+    history = [
+        {"role": "user", "content": [{"type": "text", "text": "a"}, {"type": "text", "text": "b"}]},
+        {"role": "user", "content": [{"path": "/tmp/f.png", "type": "file"}]},
+        {"role": "assistant", "content": [{"type": "text", "text": "ans"}]},
+    ]
+    list(app.respond("q", history))
+    assert seen["m"][1:] == [
+        {"role": "user", "content": "a\nb"},
+        {"role": "assistant", "content": "ans"},
+        {"role": "user", "content": "q"},
+    ]
+
+
+def test_content_text_variants():
+    assert llm.content_text("x") == "x"
+    assert llm.content_text(None) == ""
+    assert llm.content_text({"type": "text", "text": "t"}) == "t"
+    assert llm.content_text([{"type": "file", "path": "p"}]) == ""
+
+
+def test_respond_trims_history(monkeypatch):
+    app, seen = _capture(monkeypatch)
+    monkeypatch.setitem(llm.CONFIG, "max_history_turns", 2)
+    history = []
+    for i in range(10):
+        history += [{"role": "user", "content": f"u{i}"}, {"role": "assistant", "content": f"a{i}"}]
+    list(app.respond("new", history))
+    assert [m["content"] for m in seen["m"][1:]] == ["u8", "a8", "u9", "a9", "new"]
+
+
+def test_respond_rejects_too_long_message(monkeypatch):
+    app, seen = _capture(monkeypatch)
+    out = list(app.respond("x" * (app.CONFIG["max_input_chars"] + 1), []))
+    assert "quá dài" in out[-1]
+    assert "m" not in seen
+
+
+def test_respond_hides_errors(monkeypatch):
+    import app
+
+    def boom(messages, model=None):
+        yield "par"
+        raise RuntimeError("secret-key-123")
+
+    monkeypatch.setattr(app, "stream_chat_plain", boom)
+    out = list(app.respond("hi", []))
+    assert "secret-key-123" not in out[-1]
+    assert out[-1].startswith("par") and app.ERROR_MSG in out[-1]
+
+
+def test_create_stream_sets_max_tokens(monkeypatch):
+    seen = {}
+    monkeypatch.setattr(
+        llm.client.chat.completions, "create", lambda **kw: seen.update(kw) or iter([])
+    )
+    llm._create_stream([])
+    assert seen["max_tokens"] == llm.CONFIG["max_tokens"]
+
+
+def _run_chat(monkeypatch, inputs, fake_stream):
+    import chat
+
+    it = iter(inputs)
+
+    def fake_input(prompt=""):
+        v = next(it)
+        if isinstance(v, BaseException):
+            raise v
+        return v
+
+    monkeypatch.setattr("builtins.input", fake_input)
+    monkeypatch.setattr(chat, "stream_chat", fake_stream)
+    chat.chat_loop("SYS")
+
+
+def test_cli_error_rolls_back(monkeypatch):
+    calls = []
+
+    def fake(messages, echo=True, model=None):
+        calls.append([m["content"] for m in messages])
+        if len(calls) == 1:
+            raise RuntimeError("down")
+        return "A2"
+
+    _run_chat(monkeypatch, ["q1", "q2", "exit"], fake)
+    assert calls[1] == ["SYS", "q2"]  # q1 chưa trả lời → không còn trong lịch sử
+
+
+def test_cli_keyboard_interrupt_rolls_back(monkeypatch):
+    calls = []
+
+    def fake(messages, echo=True, model=None):
+        calls.append([m["content"] for m in messages])
+        if len(calls) == 1:
+            raise KeyboardInterrupt
+        return "A2"
+
+    _run_chat(monkeypatch, ["q1", "q2", "exit"], fake)
+    assert calls[1] == ["SYS", "q2"]
+
+
+def test_cli_keeps_history_and_trims(monkeypatch):
+    import chat
+
+    monkeypatch.setitem(llm.CONFIG, "max_history_turns", 1)
+    calls = []
+
+    def fake(messages, echo=True, model=None):
+        calls.append([m["content"] for m in messages])
+        return f"A{len(calls)}"
+
+    _run_chat(monkeypatch, ["q1", "q2", "q3", "exit"], fake)
+    assert calls[1] == ["SYS", "q1", "A1", "q2"]
+    assert calls[2] == ["SYS", "q2", "A2", "q3"]
+
+
+def test_cli_rejects_too_long_input(monkeypatch):
+    import chat
+
+    calls = []
+    _run_chat(monkeypatch, ["x" * (chat.CONFIG["max_input_chars"] + 1), "exit"],
+              lambda *a, **k: calls.append(1) or "")
+    assert not calls

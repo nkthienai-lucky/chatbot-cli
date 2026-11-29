@@ -14,5 +14,9 @@ services:
         sync: false
       - key: LLM_SYSTEM
         sync: false # tuỳ chọn; bỏ trống = system prompt mặc định
+      - key: LLM_MAX_TOKENS
+        value: "1024"
+      - key: LLM_MAX_INPUT_CHARS
+        value: "4000"
       - key: PYTHON_VERSION
         value: 3.14.3

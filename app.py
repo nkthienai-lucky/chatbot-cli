@@ -8,18 +8,24 @@ import os
 import gradio as gr
 
 from config import CONFIG
-from llm import stream_chat_plain
+from llm import TOO_LONG_MSG, build_messages, content_text, stream_chat_plain
+
+ERROR_MSG = "Xin lỗi, hiện không kết nối được tới mô hình. Vui lòng thử lại sau."
 
 
-def respond(message: str, history: list[dict]):
-    messages = [{"role": "system", "content": CONFIG["system"]}]
-    # Gradio 6 có thể kèm key phụ (metadata...) — chỉ gửi role/content cho API.
-    messages += [{"role": m["role"], "content": m["content"]} for m in history]
-    messages.append({"role": "user", "content": message})
+def respond(message, history: list[dict]):
+    message = content_text(message).strip()
+    if len(message) > CONFIG["max_input_chars"]:
+        yield TOO_LONG_MSG.format(limit=CONFIG["max_input_chars"])
+        return
+    messages = build_messages(CONFIG["system"], history, message)
     partial = ""
-    for token in stream_chat_plain(messages):
-        partial += token
-        yield partial
+    try:
+        for token in stream_chat_plain(messages):
+            partial += token
+            yield partial
+    except Exception:  # không lộ chi tiết lỗi/API key ra UI
+        yield (partial + "\n\n" if partial else "") + ERROR_MSG
 
 
 demo = gr.ChatInterface(

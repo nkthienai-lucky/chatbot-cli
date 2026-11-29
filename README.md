@@ -2,14 +2,14 @@
 
 > Project **giai đoạn 1** của [AI Engineer Roadmap](https://github.com/nkthienai-lucky/AI-Engineer-Roadmap):
 > chatbot CLI streaming chạy được **2 backend** (Ollama local ↔ API thật) — đổi 1 dòng config,
-> kèm demo web Gradio deploy lên Hugging Face Spaces.
+> kèm demo web Gradio deploy lên Render.
 
 ## ✨ Tính năng (4 yêu cầu GĐ1)
 
 1. **CLI chat streaming** — in từng token khi model sinh, giữ lịch sử hội thoại qua các lượt.
 2. **2 backend, đổi 1 dòng config** — Ollama local hoặc bất kỳ API OpenAI-compatible nào (ví dụ xkiro/MiMo); không sửa code logic.
 3. **System prompt tùy chỉnh** — qua biến môi trường `LLM_SYSTEM` hoặc flag `--system`.
-4. **Demo web public** — Gradio ChatInterface, deploy lên HF Spaces có URL gửi cho bạn bè.
+4. **Demo web public** — Gradio ChatInterface, deploy lên Render có URL gửi cho bạn bè.
 
 ## 🚀 Chạy nhanh (5 phút)
 
@@ -36,6 +36,17 @@ Tất cả nằm trong env vars (file `.env` — **không commit**, xem `.env.ex
 | `LLM_MODEL` | `qwen3.5:9b` | `xiaomi/mimo-v2.6-pro` |
 | `LLM_SYSTEM` | `Bạn là trợ lý hữu ích, trả lời bằng tiếng Việt.` | tùy chỉnh |
 
+Giới hạn chi phí/an toàn (tuỳ chọn, áp dụng cho cả CLI và demo; để trống = mặc định):
+
+| Biến | Mặc định | Ý nghĩa |
+|---|---|---|
+| `LLM_MAX_TOKENS` | `1024` | Tối đa token mỗi câu trả lời |
+| `LLM_TIMEOUT` | `60` | Timeout request tới API (giây) |
+| `LLM_MAX_INPUT_CHARS` | `4000` | Tin nhắn dài hơn bị từ chối |
+| `LLM_MAX_HISTORY_TURNS` | `20` | Chỉ gửi N lượt hội thoại gần nhất |
+
+Biến env để trống được coi như chưa đặt (dùng mặc định).
+
 ```bash
 python chat.py                                  # backend trong .env
 python chat.py --system "Bạn là cướp biển"      # đổi persona
@@ -51,13 +62,15 @@ python app.py           # chạy local tại http://127.0.0.1:7860
 Deploy public (Render free — xem `render.yaml`):
 
 1. Đẩy project lên GitHub (Render/Koyeb deploy qua kết nối Git — không upload trực tiếp được).
-2. Tạo **Web Service** trên [render.com](https://render.com) → kết nối repo → Render tự đọc `render.yaml`.
+2. Trên [render.com](https://render.com) chọn **New → Blueprint** → kết nối repo. Render chỉ đọc `render.yaml`
+   theo đường Blueprint này; tạo **Web Service** thủ công bằng form sẽ **bỏ qua** `render.yaml`
+   (phải tự nhập build/start command và env).
 3. Vào **Environment** của service, đặt `LLM_BASE_URL`, `LLM_API_KEY`, `LLM_MODEL`
    (secret **không** commit; server không chạy được Ollama local → trỏ tới API thật).
 4. Deploy xong → lấy **URL public** gửi cho bạn bè.
 
-> Lưu ý: HF Spaces (chọn gốc của spec GĐ1) đã chặn Space Gradio trên free tier từ 2026
-> (cần HF Pro) → đổi sang Render free, cùng code, chỉ đổi nền tảng.
+> Lưu ý: spec GĐ1 gốc dùng Hugging Face Spaces, nhưng free tier không còn chạy Space Gradio
+> (cần HF Pro) → dự án dùng Render free.
 
 ## 📸 Screenshot
 
@@ -75,7 +88,7 @@ Bạn: tên tôi là gì?
 Bot: Tên của bạn là **Nam** ạ! Tôi đã nhớ rõ rồi đấy, Nam ơi! 😊
 ```
 
-> Ảnh chụp UI demo web sẽ được thêm vào sau khi deploy HF Spaces (bước cuối).
+> Ảnh chụp UI demo web sẽ được thêm vào sau khi chụp từ demo Render.
 
 ## ✅ Checklist nghiệm thu (DoD GĐ1)
 
@@ -86,17 +99,28 @@ Bot: Tên của bạn là **Nam** ạ! Tôi đã nhớ rõ rồi đấy, Nam ơi
 - [x] Demo URL hoạt động, gửi được cho bạn bè xem — **https://chatbot-cli.onrender.com/** (đã test API trả lời đúng qua URL public)
 - [x] README có hướng dẫn chạy
 - [ ] Ảnh chụp UI demo *(bổ sung sau — demo đã live)*
-- [x] Không hard-code API key (key chỉ nằm trong `.env` gitignored / HF Secrets)
+- [x] Không hard-code API key (key chỉ nằm trong `.env` gitignored / Environment của Render)
+
+## 🧪 Test
+
+```bash
+pip install -r requirements-dev.txt
+pytest -q
+```
 
 ## 📁 Cấu trúc
 
 ```
 chatbot-cli/
-├── chat.py          # entrypoint CLI: chat loop, streaming, flag --system/--model
-├── config.py        # config qua env vars (đổi backend = đổi env)
-├── llm.py           # wrapper OpenAI-compatible: stream_chat + stream_chat_plain
-├── app.py           # Gradio ChatInterface cho HF Spaces
-├── requirements.txt # openai, gradio>=6.0, python-dotenv
-├── .env.example     # template cấu hình (không chứa key thật)
+├── chat.py              # entrypoint CLI: chat loop, streaming, flag --system/--model
+├── config.py            # config qua env vars (đổi backend = đổi env)
+├── llm.py               # wrapper OpenAI-compatible, chuẩn hoá/cắt lịch sử hội thoại
+├── app.py               # Gradio ChatInterface (deploy Render)
+├── render.yaml          # Render Blueprint (New -> Blueprint)
+├── tests/               # pytest: llm, app.respond, chat loop, config
+├── pytest.ini
+├── requirements.txt     # openai, gradio>=6.0,<7, python-dotenv
+├── requirements-dev.txt # -r requirements.txt + pytest
+├── .env.example         # template cấu hình (không chứa key thật)
 └── README.md
 ```
