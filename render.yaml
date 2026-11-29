@@ -18,5 +18,9 @@ services:
         value: "1024"
       - key: LLM_MAX_INPUT_CHARS
         value: "4000"
+      - key: LLM_TIMEOUT
+        value: "120"
+      - key: LLM_MAX_HISTORY_TURNS
+        value: "20"
       - key: PYTHON_VERSION
         value: 3.14.3

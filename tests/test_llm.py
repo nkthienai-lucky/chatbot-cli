@@ -1,3 +1,4 @@
+import pytest
 from types import SimpleNamespace as NS
 
 import llm
@@ -187,3 +188,18 @@ def test_cli_rejects_too_long_input(monkeypatch):
     _run_chat(monkeypatch, ["x" * (chat.CONFIG["max_input_chars"] + 1), "exit"],
               lambda *a, **k: calls.append(1) or "")
     assert not calls
+
+
+def test_each_history_message_is_truncated_to_input_limit():
+    from config import CONFIG
+
+    huge = "x" * (CONFIG["max_input_chars"] * 5)
+    out = llm.build_messages("sys", [{"role": "user", "content": huge}], "hi")
+    assert len(out[1]["content"]) == CONFIG["max_input_chars"]
+
+
+def test_respond_ignores_empty_message(monkeypatch):
+    import app
+
+    monkeypatch.setattr(app, "stream_chat_plain", lambda *a, **k: pytest.fail("must not call API"))
+    assert list(app.respond("   ", [])) == []

@@ -7,6 +7,7 @@ client = OpenAI(
     base_url=CONFIG["base_url"],
     api_key=CONFIG["api_key"],
     timeout=CONFIG["timeout"],
+    max_retries=0,  # timeout nghĩa là timeout, không tự thử lại ngầm
 )
 
 TOO_LONG_MSG = "Tin nhắn quá dài (tối đa {limit} ký tự). Vui lòng rút gọn rồi gửi lại."
@@ -39,8 +40,10 @@ def trim_history(history: list[dict], max_turns: int | None = None) -> list[dict
 
 def build_messages(system: str, history: list[dict], message: str) -> list[dict]:
     """system + lịch sử đã lọc (chỉ user/assistant, content là chuỗi) + câu hỏi mới."""
+    limit = CONFIG["max_input_chars"]
     clean = [
-        {"role": m["role"], "content": content_text(m.get("content"))}
+        # history do client gửi lên: cắt từng tin để không thể nhét payload khổng lồ
+        {"role": m["role"], "content": content_text(m.get("content"))[:limit]}
         for m in history
         if m.get("role") in ("user", "assistant")
     ]

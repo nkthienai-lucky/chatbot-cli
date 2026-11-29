@@ -13,11 +13,13 @@ except ImportError:
     pass
 
 
-def _int(key: str, default: int) -> int:
+def _int(key: str, default: int, minimum: int = 1) -> int:
+    """Đọc số nguyên từ env; sai/rỗng/nhỏ hơn minimum → dùng mặc định."""
     try:
-        return int(os.getenv(key) or default)
+        value = int(os.getenv(key) or default)
     except ValueError:
         return default
+    return value if value >= minimum else default
 
 
 CONFIG = {
@@ -26,7 +28,7 @@ CONFIG = {
     "model": os.getenv("LLM_MODEL") or "qwen3.5:9b",
     "system": os.getenv("LLM_SYSTEM") or "Bạn là trợ lý hữu ích, trả lời bằng tiếng Việt.",
     "max_tokens": _int("LLM_MAX_TOKENS", 1024),  # giới hạn độ dài câu trả lời
-    "timeout": _int("LLM_TIMEOUT", 60),  # giây
+    "timeout": _int("LLM_TIMEOUT", 120),  # giây
     "max_input_chars": _int("LLM_MAX_INPUT_CHARS", 4000),
     "max_history_turns": _int("LLM_MAX_HISTORY_TURNS", 20),
 }

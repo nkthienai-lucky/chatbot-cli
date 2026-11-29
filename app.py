@@ -15,6 +15,8 @@ ERROR_MSG = "Xin lỗi, hiện không kết nối được tới mô hình. Vui 
 
 def respond(message, history: list[dict]):
     message = content_text(message).strip()
+    if not message:
+        return
     if len(message) > CONFIG["max_input_chars"]:
         yield TOO_LONG_MSG.format(limit=CONFIG["max_input_chars"])
         return

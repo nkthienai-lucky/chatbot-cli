@@ -25,3 +25,17 @@ def test_invalid_int_env_uses_default(monkeypatch):
     monkeypatch.setenv("LLM_MAX_TOKENS", "abc")
     monkeypatch.setattr("dotenv.load_dotenv", lambda *a, **k: None)
     assert _load()["max_tokens"] == 1024
+
+
+def test_nonpositive_numbers_fall_back_to_defaults(monkeypatch):
+    import importlib
+
+    import config
+
+    monkeypatch.setenv("LLM_TIMEOUT", "0")
+    monkeypatch.setenv("LLM_MAX_TOKENS", "-5")
+    monkeypatch.setenv("LLM_MAX_HISTORY_TURNS", "0")
+    cfg = importlib.reload(config).CONFIG
+    assert cfg["timeout"] == 120 and cfg["max_tokens"] == 1024 and cfg["max_history_turns"] == 20
+    monkeypatch.undo()
+    importlib.reload(config)
