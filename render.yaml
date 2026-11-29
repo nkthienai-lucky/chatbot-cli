@@ -12,5 +12,7 @@ services:
         sync: false # secret — KHÔNG commit
       - key: LLM_MODEL
         sync: false
+      - key: LLM_SYSTEM
+        sync: false # tuỳ chọn; bỏ trống = system prompt mặc định
       - key: PYTHON_VERSION
         value: 3.14.3

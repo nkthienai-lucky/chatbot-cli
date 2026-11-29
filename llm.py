@@ -14,6 +14,13 @@ def _create_stream(messages: list[dict], model: str | None = None):
     )
 
 
+def _delta(chunk) -> str | None:
+    """Lấy text của chunk; chunk không có choices (vd. usage) → None."""
+    if not chunk.choices:
+        return None
+    return chunk.choices[0].delta.content
+
+
 def stream_chat(messages: list[dict], echo: bool = True, model: str | None = None) -> str:
     """Stream câu trả lời. echo=True in từng token ra terminal (CLI); echo=False chỉ thu text.
 
@@ -21,7 +28,7 @@ def stream_chat(messages: list[dict], echo: bool = True, model: str | None = Non
     """
     parts: list[str] = []
     for chunk in _create_stream(messages, model):
-        delta = chunk.choices[0].delta.content
+        delta = _delta(chunk)
         if delta:
             if echo:
                 print(delta, end="", flush=True)  # stream mượt = flush từng mảnh
@@ -32,6 +39,6 @@ def stream_chat(messages: list[dict], echo: bool = True, model: str | None = Non
 def stream_chat_plain(messages: list[dict], model: str | None = None):
     """Yield từng token — dùng cho UI hiển thị dần (Gradio)."""
     for chunk in _create_stream(messages, model):
-        delta = chunk.choices[0].delta.content
+        delta = _delta(chunk)
         if delta:
             yield delta

@@ -1,7 +1,7 @@
-"""Gradio demo — deploy lên Hugging Face Spaces.
+"""Gradio demo — deploy lên Render.
 
-Spaces không chạy được Ollama local → trỏ LLM_BASE_URL tới API thật
-(xem .env.example và Settings → Secrets của Space).
+Render không chạy được Ollama local → trỏ LLM_BASE_URL tới API thật
+(xem .env.example và Environment trong Render Dashboard).
 """
 import os
 
@@ -13,7 +13,8 @@ from llm import stream_chat_plain
 
 def respond(message: str, history: list[dict]):
     messages = [{"role": "system", "content": CONFIG["system"]}]
-    messages += history
+    # Gradio 6 có thể kèm key phụ (metadata...) — chỉ gửi role/content cho API.
+    messages += [{"role": m["role"], "content": m["content"]} for m in history]
     messages.append({"role": "user", "content": message})
     partial = ""
     for token in stream_chat_plain(messages):
