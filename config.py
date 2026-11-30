@@ -55,7 +55,9 @@ CONFIG = {
     "system": os.getenv("LLM_SYSTEM") or "Bạn là trợ lý hữu ích, trả lời bằng tiếng Việt.",
     "max_tokens": _int("LLM_MAX_TOKENS", 4096),  # giới hạn độ dài câu trả lời
     "timeout": _int("LLM_TIMEOUT", 120),  # giây
-    "max_input_chars": _int("LLM_MAX_INPUT_CHARS", 4000),
+    "max_input_chars": _int("LLM_MAX_INPUT_CHARS", 4000),  # tin user (mới và trong lịch sử)
+    "max_assistant_chars": _int("LLM_MAX_ASSISTANT_CHARS", 16000),  # mỗi câu trả lời trong lịch sử
+    "max_history_chars": _int("LLM_MAX_HISTORY_CHARS", 64000),  # tổng lịch sử gửi kèm
     "max_history_turns": _int("LLM_MAX_HISTORY_TURNS", 20),
 }
 CONFIG["reasoning_effort"] = _reasoning_effort(CONFIG["base_url"])
