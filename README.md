@@ -67,7 +67,7 @@ Chống lạm dụng cho demo public (chỉ áp dụng cho `app.py`; lưu trong 
 
 | Biến | Mặc định | Ý nghĩa |
 |---|---|---|
-| `DEMO_RATE_LIMIT_PER_MIN` | `10` | Số tin nhắn tối đa mỗi IP trong 60 giây trượt (IP lấy từ hop đầu `X-Forwarded-For` vì Render đứng sau proxy) |
+| `DEMO_RATE_LIMIT_PER_MIN` | `10` | Số tin nhắn tối đa mỗi IP trong 60 giây trượt (IP lấy từ `CF-Connecting-IP`/`True-Client-IP` do Cloudflare của Render ghi; chỉ khi không có mới dùng hop đầu `X-Forwarded-For`, vốn giả mạo được) |
 | `DEMO_DAILY_CAP` | `500` | Tổng số tin nhắn mỗi ngày của cả server, reset lúc 0h UTC |
 | `DEMO_CONCURRENCY` | `4` | Số request xử lý song song — 1 câu trả lời chậm không chặn mọi người |
 

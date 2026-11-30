@@ -66,12 +66,25 @@ class DemoLimiter:
 
 
 def client_ip(request) -> str:
-    """IP client từ gr.Request. Sau proxy (Render) lấy hop đầu của X-Forwarded-For."""
+    """IP client từ gr.Request.
+
+    Render đứng sau Cloudflare: Cloudflare ghi đè ``CF-Connecting-IP`` /
+    ``True-Client-IP`` bằng IP thật, còn hop đầu của ``X-Forwarded-For`` do
+    client tự gửi nên giả mạo được. Vì vậy ưu tiên hai header của Cloudflare,
+    chỉ dùng ``X-Forwarded-For`` khi không có chúng (chạy local / proxy khác).
+    """
     if request is None:
         return "unknown"
     headers = getattr(request, "headers", None) or {}
-    forwarded = headers.get("x-forwarded-for") or headers.get("X-Forwarded-For") or ""
-    first = forwarded.split(",")[0].strip()
+
+    def header(name: str) -> str:
+        return (headers.get(name) or headers.get(name.title()) or "").strip()
+
+    for name in ("cf-connecting-ip", "true-client-ip"):
+        value = header(name)
+        if value:
+            return value
+    first = header("x-forwarded-for").split(",")[0].strip()
     if first:
         return first
     client = getattr(request, "client", None)
