@@ -22,7 +22,7 @@ cp .env.example .env     # chỉnh config nếu cần
 python chat.py
 ```
 
-Yêu cầu: Python 3.14+ (đã test), và [Ollama](https://ollama.com/) đang chạy với model `qwen3.5:9b`
+Yêu cầu: Python 3.10+ (đã test 3.13 và 3.14), và [Ollama](https://ollama.com/) đang chạy với model `qwen3.5:9b`
 (`ollama pull qwen3.5:9b`) nếu dùng backend local.
 
 ## ⚙️ Cấu hình — "đổi 1 dòng config"

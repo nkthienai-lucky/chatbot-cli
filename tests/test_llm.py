@@ -221,3 +221,55 @@ def test_describe_error_includes_status_and_redacts_key(monkeypatch):
     text = llm.describe_error(Boom("bad request for key sk-secret-123456 max_tokens too large"))
     assert "Boom" in text and "status=400" in text
     assert "sk-secret-123456" not in text and "***" in text
+
+
+def test_cli_error_message_redacts_api_key(monkeypatch, capsys):
+    monkeypatch.setitem(llm.CONFIG, "api_key", "sk-secret-abcdef")
+
+    def fake(messages, echo=True, model=None):
+        raise RuntimeError("Invalid key sk-secret-abcdef")
+
+    _run_chat(monkeypatch, ["q1", "exit"], fake)
+    out = capsys.readouterr().out
+    assert "sk-secret-abcdef" not in out
+    assert "RuntimeError" in out and "***" in out
+
+
+def test_cli_does_not_store_empty_answer(monkeypatch):
+    calls = []
+
+    def fake(messages, echo=True, model=None):
+        calls.append([(m["role"], m["content"]) for m in messages])
+        return "" if len(calls) == 1 else "A2"
+
+    _run_chat(monkeypatch, ["q1", "q2", "exit"], fake)
+    # q1 không có câu trả lời → không để lại 2 tin user liên tiếp
+    assert calls[1] == [("system", "SYS"), ("user", "q2")]
+
+
+def test_build_messages_drops_turns_answered_by_app_notices():
+    from llm import EMPTY_MSG, ERROR_MSG, TOO_LONG_MSG
+
+    limit = llm.CONFIG["max_input_chars"]
+    history = [
+        {"role": "user", "content": "q-ok"},
+        {"role": "assistant", "content": "a-ok"},
+        {"role": "user", "content": "x" * (limit + 1)},
+        {"role": "assistant", "content": TOO_LONG_MSG.format(limit=limit)},
+        {"role": "user", "content": "q-down"},
+        {"role": "assistant", "content": "y" * (limit + 10) + "\n\n" + ERROR_MSG},
+        {"role": "user", "content": "q-empty"},
+        {"role": "assistant", "content": EMPTY_MSG},
+    ]
+    out = llm.build_messages("sys", history, "new")
+    assert [m["content"] for m in out] == ["sys", "q-ok", "a-ok", "new"]
+
+
+def test_respond_does_not_resend_error_notice(monkeypatch):
+    app, seen = _capture(monkeypatch)
+    history = [
+        {"role": "user", "content": "hi"},
+        {"role": "assistant", "content": app.ERROR_MSG},
+    ]
+    list(app.respond("again", history))
+    assert [m["content"] for m in seen["m"]] == [app.CONFIG["system"], "again"]

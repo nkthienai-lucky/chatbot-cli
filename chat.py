@@ -10,7 +10,7 @@ for stream in (sys.stdout, sys.stdin):
         pass
 
 from config import CONFIG
-from llm import TOO_LONG_MSG, build_messages, stream_chat, trim_history
+from llm import TOO_LONG_MSG, build_messages, describe_error, stream_chat, trim_history
 
 
 def chat_loop(system: str, model: str | None = None) -> None:
@@ -37,9 +37,11 @@ def chat_loop(system: str, model: str | None = None) -> None:
             print("\n[Đã dừng]")
             continue
         except Exception as exc:  # API chết / sai key / model không tồn tại
-            print(f"\n[Lỗi: {exc}]")
+            print(f"\n[Lỗi: {describe_error(exc)}]")  # đã gỡ API key
             continue
         print()
+        if not answer.strip():  # model không trả lời → không lưu lượt rỗng vào lịch sử
+            continue
         history += [
             {"role": "user", "content": question},
             {"role": "assistant", "content": answer},

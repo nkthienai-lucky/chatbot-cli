@@ -11,6 +11,11 @@ client = OpenAI(
 )
 
 TOO_LONG_MSG = "Tin nhắn quá dài (tối đa {limit} ký tự). Vui lòng rút gọn rồi gửi lại."
+ERROR_MSG = "Xin lỗi, hiện không kết nối được tới mô hình. Vui lòng thử lại sau."
+EMPTY_MSG = (
+    "[Model không trả về nội dung — có thể đã dùng hết LLM_MAX_TOKENS cho phần suy luận. "
+    "Hãy tăng LLM_MAX_TOKENS rồi thử lại.]"
+)
 
 
 def content_text(content) -> str:
@@ -38,16 +43,33 @@ def trim_history(history: list[dict], max_turns: int | None = None) -> list[dict
     return history[-n:] if n > 0 else []
 
 
+def _is_notice(text: str) -> bool:
+    """Thông báo do app sinh ra (lỗi, quá dài, rỗng) — không phải câu trả lời thật của model."""
+    return (
+        text.startswith(TOO_LONG_MSG.split("{")[0])
+        or text.endswith(ERROR_MSG)
+        or text == EMPTY_MSG
+    )
+
+
 def build_messages(system: str, history: list[dict], message: str) -> list[dict]:
     """system + lịch sử đã lọc (chỉ user/assistant, content là chuỗi) + câu hỏi mới."""
     limit = CONFIG["max_input_chars"]
-    clean = [
+    clean: list[dict] = []
+    for m in history:
+        role = m.get("role")
+        if role not in ("user", "assistant"):
+            continue
+        text = content_text(m.get("content"))
+        if not text:
+            continue
+        if role == "assistant" and _is_notice(text):
+            # Gradio lưu cả thông báo lỗi vào history → bỏ cả lượt (câu hỏi chưa được trả lời)
+            if clean and clean[-1]["role"] == "user":
+                clean.pop()
+            continue
         # history do client gửi lên: cắt từng tin để không thể nhét payload khổng lồ
-        {"role": m["role"], "content": content_text(m.get("content"))[:limit]}
-        for m in history
-        if m.get("role") in ("user", "assistant")
-    ]
-    clean = [m for m in clean if m["content"]]
+        clean.append({"role": role, "content": text[:limit]})
     return [
         {"role": "system", "content": system},
         *trim_history(clean),
@@ -87,12 +109,6 @@ def describe_error(exc: Exception, limit: int = 300) -> str:
         text = text.replace(key, "***")
     parts.append(text[:limit])
     return " | ".join(parts)
-
-
-EMPTY_MSG = (
-    "[Model không trả về nội dung — có thể đã dùng hết LLM_MAX_TOKENS cho phần suy luận. "
-    "Hãy tăng LLM_MAX_TOKENS rồi thử lại.]"
-)
 
 
 def stream_chat(messages: list[dict], echo: bool = True, model: str | None = None) -> str:
