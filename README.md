@@ -7,7 +7,7 @@
 ## ✨ Tính năng (4 yêu cầu GĐ1)
 
 1. **CLI chat streaming** — in từng token khi model sinh, giữ lịch sử hội thoại qua các lượt.
-2. **2 backend, đổi 1 dòng config** — Ollama local hoặc bất kỳ API OpenAI-compatible nào (ví dụ xkiro/MiMo); không sửa code logic.
+2. **2 backend, đổi 1 dòng config** — Ollama local hoặc bất kỳ API OpenAI-compatible nào (đã chạy thử: Ollama, xkiro, Vilao); không sửa code logic. Lưu ý: model `xiaomi/mimo-v2.6-pro` trên xkiro hiện cần gói trả phí (HTTP 403 nếu chỉ có credit khuyến mãi).
 3. **System prompt tùy chỉnh** — qua biến môi trường `LLM_SYSTEM` hoặc flag `--system`.
 4. **Demo web public** — Gradio ChatInterface, deploy lên Render có URL gửi cho bạn bè.
 
@@ -69,6 +69,7 @@ Deploy public (Render free — xem `render.yaml`):
 3. Vào **Environment** của service, đặt `LLM_BASE_URL`, `LLM_API_KEY`, `LLM_MODEL`
    (secret **không** commit; server không chạy được Ollama local → trỏ tới API thật).
 4. Deploy xong → lấy **URL public** gửi cho bạn bè.
+5. Demo báo "không kết nối được tới mô hình" → xem **Logs** của service trên Render, tìm dòng `LLM call failed: <loại lỗi> | status=...` (không chứa API key) — ví dụ `status=403` là sai gói/số dư, `APITimeoutError` là backend không phản hồi. Đổi `LLM_BASE_URL`/`LLM_API_KEY`/`LLM_MODEL` trong Environment sẽ tự deploy lại.
 
 > Lưu ý: spec GĐ1 gốc dùng Hugging Face Spaces, nhưng free tier không còn chạy Space Gradio
 > (cần HF Pro) → dự án dùng Render free.
