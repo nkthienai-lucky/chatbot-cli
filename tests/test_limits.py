@@ -154,3 +154,16 @@ def test_limit_notices_are_not_sent_back_as_history(notice):
     ]
     out = llm.build_messages("sys", history, "new")
     assert [m["content"] for m in out] == ["sys", "q-ok", "a-ok", "new"]
+
+
+def test_client_ip_prefers_cloudflare_header_over_spoofable_forwarded_for():
+    # Seen live on Render: a client-supplied X-Forwarded-For becomes the first
+    # hop, while Cloudflare's headers carry the real client IP.
+    headers = {
+        "x-forwarded-for": "203.0.113.9, 198.51.100.7, 10.0.0.1",
+        "cf-connecting-ip": "198.51.100.7",
+        "true-client-ip": "198.51.100.7",
+    }
+    assert client_ip(NS(headers=headers, client=NS(host="203.0.113.9"))) == "198.51.100.7"
+    only_true = {"x-forwarded-for": "203.0.113.9", "true-client-ip": "198.51.100.8"}
+    assert client_ip(NS(headers=only_true, client=None)) == "198.51.100.8"
