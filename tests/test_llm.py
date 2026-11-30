@@ -221,3 +221,27 @@ def test_describe_error_includes_status_and_redacts_key(monkeypatch):
     text = llm.describe_error(Boom("bad request for key sk-secret-123456 max_tokens too large"))
     assert "Boom" in text and "status=400" in text
     assert "sk-secret-123456" not in text and "***" in text
+
+
+def test_cli_error_message_redacts_api_key(monkeypatch, capsys):
+    monkeypatch.setitem(llm.CONFIG, "api_key", "sk-secret-abcdef")
+
+    def fake(messages, echo=True, model=None):
+        raise RuntimeError("Invalid key sk-secret-abcdef")
+
+    _run_chat(monkeypatch, ["q1", "exit"], fake)
+    out = capsys.readouterr().out
+    assert "sk-secret-abcdef" not in out
+    assert "RuntimeError" in out and "***" in out
+
+
+def test_cli_does_not_store_empty_answer(monkeypatch):
+    calls = []
+
+    def fake(messages, echo=True, model=None):
+        calls.append([(m["role"], m["content"]) for m in messages])
+        return "" if len(calls) == 1 else "A2"
+
+    _run_chat(monkeypatch, ["q1", "q2", "exit"], fake)
+    # q1 không có câu trả lời → không để lại 2 tin user liên tiếp
+    assert calls[1] == [("system", "SYS"), ("user", "q2")]
