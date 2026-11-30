@@ -51,3 +51,20 @@ def test_reasoning_effort_defaults(monkeypatch):
     assert config._reasoning_effort("https://api.example.com/v1") == "low"
     monkeypatch.setenv("LLM_REASONING_EFFORT", "default")
     assert config._reasoning_effort("http://localhost:11434/v1") is None
+
+
+def test_invalid_reasoning_effort_is_ignored_with_warning(monkeypatch, caplog):
+    import config
+
+    monkeypatch.setenv("LLM_REASONING_EFFORT", "turbo")
+    with caplog.at_level("WARNING", logger="chatbot.config"):
+        assert config._reasoning_effort("https://api.example.com/v1") is None
+        assert config._reasoning_effort("http://localhost:11434/v1") == "none"
+    assert "turbo" in caplog.text and "LLM_REASONING_EFFORT" in caplog.text
+
+
+def test_reasoning_effort_is_case_insensitive(monkeypatch):
+    import config
+
+    monkeypatch.setenv("LLM_REASONING_EFFORT", " High ")
+    assert config._reasoning_effort("https://api.example.com/v1") == "high"

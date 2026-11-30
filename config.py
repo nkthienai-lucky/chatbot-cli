@@ -3,6 +3,7 @@
 Đổi backend = đổi env var LLM_BASE_URL (hoặc file .env), không sửa code logic.
 Giá trị env rỗng được coi như chưa đặt → dùng mặc định.
 """
+import logging
 import os
 
 try:
@@ -22,13 +23,29 @@ def _int(key: str, default: int, minimum: int = 1) -> int:
     return value if value >= minimum else default
 
 
+log = logging.getLogger("chatbot.config")
+
+REASONING_EFFORTS = ("none", "minimal", "low", "medium", "high")
+
+
 def _reasoning_effort(base_url: str) -> str | None:
     """Model suy luận (qwen3.5...) đốt hết max_tokens cho phần "nghĩ". Ollama local: tắt mặc định;
-    backend khác: chỉ gửi khi đặt LLM_REASONING_EFFORT (none/low/medium/high)."""
+    backend khác: chỉ gửi khi đặt LLM_REASONING_EFFORT (none/minimal/low/medium/high).
+    "default" = không gửi; giá trị khác → cảnh báo và bỏ qua (dùng hành vi mặc định)."""
+    local_default = "none" if ":11434" in base_url else None
     value = (os.getenv("LLM_REASONING_EFFORT") or "").strip().lower()
-    if value:
-        return None if value == "default" else value
-    return "none" if ":11434" in base_url else None
+    if not value:
+        return local_default
+    if value == "default":
+        return None
+    if value not in REASONING_EFFORTS:
+        log.warning(
+            "Ignoring invalid LLM_REASONING_EFFORT=%r (allowed: %s, default)",
+            value,
+            ", ".join(REASONING_EFFORTS),
+        )
+        return local_default
+    return value
 
 
 CONFIG = {
