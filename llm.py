@@ -75,6 +75,20 @@ def _delta(chunk) -> str | None:
     return chunk.choices[0].delta.content
 
 
+def describe_error(exc: Exception, limit: int = 300) -> str:
+    """Mô tả lỗi để ghi log server: loại lỗi + status + đầu thông báo, đã gỡ API key."""
+    parts = [type(exc).__name__]
+    status = getattr(exc, "status_code", None)
+    if status is not None:
+        parts.append(f"status={status}")
+    text = str(exc).replace("\n", " ")
+    key = CONFIG.get("api_key") or ""
+    if key and len(key) >= 4:
+        text = text.replace(key, "***")
+    parts.append(text[:limit])
+    return " | ".join(parts)
+
+
 EMPTY_MSG = (
     "[Model không trả về nội dung — có thể đã dùng hết LLM_MAX_TOKENS cho phần suy luận. "
     "Hãy tăng LLM_MAX_TOKENS rồi thử lại.]"

@@ -210,3 +210,14 @@ def test_empty_stream_reports_token_budget_hint(monkeypatch):
     monkeypatch.setattr(llm, "_create_stream", lambda m, model=None: iter([_chunk(None)]))
     assert list(llm.stream_chat_plain([])) == [llm.EMPTY_MSG]
     assert llm.stream_chat([], echo=False) == ""
+
+
+def test_describe_error_includes_status_and_redacts_key(monkeypatch):
+    monkeypatch.setitem(llm.CONFIG, "api_key", "sk-secret-123456")
+
+    class Boom(Exception):
+        status_code = 400
+
+    text = llm.describe_error(Boom("bad request for key sk-secret-123456 max_tokens too large"))
+    assert "Boom" in text and "status=400" in text
+    assert "sk-secret-123456" not in text and "***" in text

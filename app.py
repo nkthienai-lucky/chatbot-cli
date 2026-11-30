@@ -3,12 +3,17 @@
 Render không chạy được Ollama local → trỏ LLM_BASE_URL tới API thật
 (xem .env.example và Environment trong Render Dashboard).
 """
+import logging
 import os
+from urllib.parse import urlparse
 
 import gradio as gr
 
 from config import CONFIG
-from llm import TOO_LONG_MSG, build_messages, content_text, stream_chat_plain
+from llm import TOO_LONG_MSG, build_messages, content_text, describe_error, stream_chat_plain
+
+logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s: %(message)s")
+log = logging.getLogger("chatbot")
 
 ERROR_MSG = "Xin lỗi, hiện không kết nối được tới mô hình. Vui lòng thử lại sau."
 
@@ -26,7 +31,8 @@ def respond(message, history: list[dict]):
         for token in stream_chat_plain(messages):
             partial += token
             yield partial
-    except Exception:  # không lộ chi tiết lỗi/API key ra UI
+    except Exception as exc:  # UI chỉ thấy thông báo chung; chi tiết (không có key) vào log server
+        log.error("LLM call failed: %s", describe_error(exc))
         yield (partial + "\n\n" if partial else "") + ERROR_MSG
 
 
@@ -37,6 +43,14 @@ demo = gr.ChatInterface(
 )
 
 if __name__ == "__main__":
+    log.info(
+        "backend host=%s model=%s max_tokens=%s timeout=%ss reasoning_effort=%s",
+        urlparse(CONFIG["base_url"]).netloc,
+        CONFIG["model"],
+        CONFIG["max_tokens"],
+        CONFIG["timeout"],
+        CONFIG.get("reasoning_effort"),
+    )
     # Render/Koyeb cấp PORT qua env; local mặc định 7860.
     demo.launch(
         server_name=os.getenv("GRADIO_SERVER_NAME", "127.0.0.1"),
