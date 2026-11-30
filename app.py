@@ -57,20 +57,27 @@ def respond(message, history: list[dict], request: gr.Request = None):
         yield (partial + "\n\n" if partial else "") + ERROR_MSG
 
 
+# Mặc định Gradio chỉ chạy 1 request/lần → 1 câu trả lời chậm làm mọi người phải chờ.
 demo = gr.ChatInterface(
     respond,
     title="Chatbot GĐ1",
     description="Chatbot streaming — demo project GĐ1 (AI Engineer Roadmap).",
+    concurrency_limit=CONFIG["demo_concurrency"],
 )
+demo.queue(default_concurrency_limit=CONFIG["demo_concurrency"])
 
 if __name__ == "__main__":
     log.info(
-        "backend host=%s model=%s max_tokens=%s timeout=%ss reasoning_effort=%s",
+        "backend host=%s model=%s max_tokens=%s timeout=%ss reasoning_effort=%s "
+        "rate_limit=%s/min daily_cap=%s concurrency=%s",
         urlparse(CONFIG["base_url"]).netloc,
         CONFIG["model"],
         CONFIG["max_tokens"],
         CONFIG["timeout"],
         CONFIG.get("reasoning_effort"),
+        CONFIG["demo_rate_limit_per_min"] or "off",
+        CONFIG["demo_daily_cap"] or "off",
+        CONFIG["demo_concurrency"],
     )
     # Render/Koyeb cấp PORT qua env; local mặc định 7860.
     demo.launch(

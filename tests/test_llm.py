@@ -344,3 +344,12 @@ def test_cli_empty_system_flag_sends_no_system_message(monkeypatch):
     monkeypatch.setattr(chat, "stream_chat", fake)
     chat.chat_loop("")
     assert calls[0] == [{"role": "user", "content": "q1"}]
+
+
+def test_concurrency_limit_is_applied_to_chat_events():
+    import app
+
+    limit = app.CONFIG["demo_concurrency"]
+    assert app.demo.concurrency_limit == limit
+    fns = [f for f in app.demo.fns.values() if getattr(f, "name", "") in ("_submit_fn", "chat")]
+    assert fns and all(f.concurrency_limit == limit for f in fns)
