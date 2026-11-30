@@ -66,6 +66,22 @@ demo = gr.ChatInterface(
 )
 demo.queue(default_concurrency_limit=CONFIG["demo_concurrency"])
 
+DEFAULT_PORT = 7860
+
+
+def server_port(value: str | None) -> int:
+    """PORT từ env (Render/Koyeb cấp); rỗng/sai → cảnh báo và dùng 7860 thay vì crash."""
+    if not value or not value.strip():
+        return DEFAULT_PORT
+    try:
+        port = int(value)
+    except ValueError:
+        port = 0
+    if 1 <= port <= 65535:
+        return port
+    log.warning("Invalid PORT=%r (expected 1-65535); falling back to %s", value, DEFAULT_PORT)
+    return DEFAULT_PORT
+
 if __name__ == "__main__":
     log.info(
         "backend host=%s model=%s max_tokens=%s timeout=%ss reasoning_effort=%s "
@@ -82,5 +98,5 @@ if __name__ == "__main__":
     # Render/Koyeb cấp PORT qua env; local mặc định 7860.
     demo.launch(
         server_name=os.getenv("GRADIO_SERVER_NAME", "127.0.0.1"),
-        server_port=int(os.getenv("PORT", "7860")),
+        server_port=server_port(os.getenv("PORT")),
     )

@@ -346,6 +346,24 @@ def test_cli_empty_system_flag_sends_no_system_message(monkeypatch):
     assert calls[0] == [{"role": "user", "content": "q1"}]
 
 
+@pytest.mark.parametrize(
+    "value,expected",
+    [(None, 7860), ("", 7860), ("  ", 7860), ("10000", 10000), ("abc", 7860), ("0", 7860), ("70000", 7860)],
+)
+def test_server_port_falls_back_on_invalid_values(value, expected):
+    import app
+
+    assert app.server_port(value) == expected
+
+
+def test_server_port_warns_on_invalid_value(caplog):
+    import app
+
+    with caplog.at_level("WARNING", logger="chatbot"):
+        app.server_port("80a")
+    assert "PORT" in caplog.text and "7860" in caplog.text
+
+
 def test_concurrency_limit_is_applied_to_chat_events():
     import app
 
