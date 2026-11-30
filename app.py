@@ -10,12 +10,17 @@ from urllib.parse import urlparse
 import gradio as gr
 
 from config import CONFIG
-from llm import TOO_LONG_MSG, build_messages, content_text, describe_error, stream_chat_plain
+from llm import (
+    ERROR_MSG,
+    TOO_LONG_MSG,
+    build_messages,
+    content_text,
+    describe_error,
+    stream_chat_plain,
+)
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s: %(message)s")
 log = logging.getLogger("chatbot")
-
-ERROR_MSG = "Xin lỗi, hiện không kết nối được tới mô hình. Vui lòng thử lại sau."
 
 
 def respond(message, history: list[dict]):
