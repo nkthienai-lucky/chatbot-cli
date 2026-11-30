@@ -63,7 +63,7 @@ def _fit_budget(messages: list[dict], budget: int) -> list[dict]:
 
 
 def build_messages(system: str, history: list[dict], message: str) -> list[dict]:
-    """system + lịch sử đã lọc (chỉ user/assistant, content là chuỗi) + câu hỏi mới."""
+    """system (bỏ qua nếu rỗng) + lịch sử đã lọc (chỉ user/assistant, content là chuỗi) + câu hỏi mới."""
     limits = {"user": CONFIG["max_input_chars"], "assistant": CONFIG["max_assistant_chars"]}
     # history do client gửi lên có thể dài tuỳ ý: chỉ xét phần đuôi đủ cho N lượt (dư chỗ cho
     # các lượt bị lọc vì là thông báo lỗi) thay vì duyệt cả danh sách.
@@ -85,8 +85,10 @@ def build_messages(system: str, history: list[dict], message: str) -> list[dict]
             continue
         # cắt từng tin để không thể nhét payload khổng lồ; câu trả lời được phép dài hơn câu hỏi
         clean.append({"role": role, "content": text[: limits[role]]})
+    # system rỗng (vd. `--system ""`) = không gửi system message, thay vì gửi một tin rỗng
+    head = [{"role": "system", "content": system}] if system and system.strip() else []
     return [
-        {"role": "system", "content": system},
+        *head,
         *_fit_budget(trim_history(clean), CONFIG["max_history_chars"]),
         {"role": "user", "content": message},
     ]

@@ -322,3 +322,25 @@ def test_huge_client_history_only_tail_is_scanned(monkeypatch):
 def test_non_dict_history_entries_are_ignored():
     out = llm.build_messages("sys", ["junk", None, {"role": "user", "content": "q"}], "new")
     assert [m["content"] for m in out] == ["sys", "q", "new"]
+
+
+@pytest.mark.parametrize("system", ["", "   "])
+def test_empty_system_prompt_sends_no_system_message(system):
+    out = llm.build_messages(system, [{"role": "user", "content": "q"}], "new")
+    assert [m["role"] for m in out] == ["user", "user"]
+
+
+def test_cli_empty_system_flag_sends_no_system_message(monkeypatch):
+    import chat
+
+    calls = []
+
+    def fake(messages, echo=True, model=None):
+        calls.append(messages)
+        return "A"
+
+    inputs = iter(["q1", "exit"])
+    monkeypatch.setattr("builtins.input", lambda prompt="": next(inputs))
+    monkeypatch.setattr(chat, "stream_chat", fake)
+    chat.chat_loop("")
+    assert calls[0] == [{"role": "user", "content": "q1"}]

@@ -51,7 +51,7 @@ def chat_loop(system: str, model: str | None = None) -> None:
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description="Chatbot GĐ1 — CLI streaming, 2 backend.")
-    parser.add_argument("--system", default=CONFIG["system"], help="System prompt tùy chỉnh")
+    parser.add_argument("--system", default=CONFIG["system"], help='System prompt tùy chỉnh (--system "" = không dùng system prompt)')
     parser.add_argument("--model", default=None, help="Override model (mặc định: LLM_MODEL)")
     args = parser.parse_args()
     chat_loop(args.system, args.model)
