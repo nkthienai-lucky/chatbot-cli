@@ -273,3 +273,101 @@ def test_respond_does_not_resend_error_notice(monkeypatch):
     ]
     list(app.respond("again", history))
     assert [m["content"] for m in seen["m"]] == [app.CONFIG["system"], "again"]
+
+
+def test_assistant_history_messages_have_larger_limit(monkeypatch):
+    monkeypatch.setitem(llm.CONFIG, "max_input_chars", 10)
+    monkeypatch.setitem(llm.CONFIG, "max_assistant_chars", 50)
+    history = [
+        {"role": "user", "content": "u" * 100},
+        {"role": "assistant", "content": "a" * 100},
+    ]
+    out = llm.build_messages("sys", history, "hi")
+    assert [len(m["content"]) for m in out[1:3]] == [10, 50]
+
+
+def test_history_total_size_is_bounded_dropping_oldest(monkeypatch):
+    monkeypatch.setitem(llm.CONFIG, "max_history_chars", 25)
+    history = []
+    for i in range(5):
+        history += [{"role": "user", "content": f"u{i}" * 2}, {"role": "assistant", "content": f"a{i}" * 3}]
+    out = llm.build_messages("sys", history, "new")
+    hist = out[1:-1]
+    assert sum(len(m["content"]) for m in hist) <= 25
+    assert hist[0]["role"] == "user"
+    assert [m["content"] for m in hist] == ["u3u3", "a3a3a3", "u4u4", "a4a4a4"]
+
+
+def test_history_budget_never_starts_with_assistant(monkeypatch):
+    monkeypatch.setitem(llm.CONFIG, "max_history_chars", 7)
+    history = [{"role": "user", "content": "uuuu"}, {"role": "assistant", "content": "aaaaaa"}]
+    out = llm.build_messages("sys", history, "new")
+    assert [m["role"] for m in out] == ["system", "user"]
+
+
+def test_huge_client_history_only_tail_is_scanned(monkeypatch):
+    monkeypatch.setitem(llm.CONFIG, "max_history_turns", 2)
+
+    class Exploding(dict):
+        def get(self, *a, **k):
+            raise AssertionError("old history entries must not be processed")
+
+    history = [Exploding()] * 10_000
+    for i in range(8):  # 2 turns * 8 = 16 raw entries are scanned
+        history += [{"role": "user", "content": f"u{i}"}, {"role": "assistant", "content": f"a{i}"}]
+    out = llm.build_messages("sys", history, "new")
+    assert [m["content"] for m in out[1:]] == ["u6", "a6", "u7", "a7", "new"]
+
+
+def test_non_dict_history_entries_are_ignored():
+    out = llm.build_messages("sys", ["junk", None, {"role": "user", "content": "q"}], "new")
+    assert [m["content"] for m in out] == ["sys", "q", "new"]
+
+
+@pytest.mark.parametrize("system", ["", "   "])
+def test_empty_system_prompt_sends_no_system_message(system):
+    out = llm.build_messages(system, [{"role": "user", "content": "q"}], "new")
+    assert [m["role"] for m in out] == ["user", "user"]
+
+
+def test_cli_empty_system_flag_sends_no_system_message(monkeypatch):
+    import chat
+
+    calls = []
+
+    def fake(messages, echo=True, model=None):
+        calls.append(messages)
+        return "A"
+
+    inputs = iter(["q1", "exit"])
+    monkeypatch.setattr("builtins.input", lambda prompt="": next(inputs))
+    monkeypatch.setattr(chat, "stream_chat", fake)
+    chat.chat_loop("")
+    assert calls[0] == [{"role": "user", "content": "q1"}]
+
+
+@pytest.mark.parametrize(
+    "value,expected",
+    [(None, 7860), ("", 7860), ("  ", 7860), ("10000", 10000), ("abc", 7860), ("0", 7860), ("70000", 7860)],
+)
+def test_server_port_falls_back_on_invalid_values(value, expected):
+    import app
+
+    assert app.server_port(value) == expected
+
+
+def test_server_port_warns_on_invalid_value(caplog):
+    import app
+
+    with caplog.at_level("WARNING", logger="chatbot"):
+        app.server_port("80a")
+    assert "PORT" in caplog.text and "7860" in caplog.text
+
+
+def test_concurrency_limit_is_applied_to_chat_events():
+    import app
+
+    limit = app.CONFIG["demo_concurrency"]
+    assert app.demo.concurrency_limit == limit
+    fns = [f for f in app.demo.fns.values() if getattr(f, "name", "") in ("_submit_fn", "chat")]
+    assert fns and all(f.concurrency_limit == limit for f in fns)

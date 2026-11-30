@@ -18,9 +18,19 @@ services:
         value: "4096"
       - key: LLM_MAX_INPUT_CHARS
         value: "4000"
+      - key: LLM_MAX_ASSISTANT_CHARS
+        value: "16000"
+      - key: LLM_MAX_HISTORY_CHARS
+        value: "64000"
       - key: LLM_TIMEOUT
         value: "120"
       - key: LLM_MAX_HISTORY_TURNS
         value: "20"
+      - key: DEMO_RATE_LIMIT_PER_MIN
+        value: "10" # tin nhắn/phút mỗi IP; 0 = tắt
+      - key: DEMO_DAILY_CAP
+        value: "500" # tổng tin nhắn/ngày, reset 0h UTC; 0 = tắt
+      - key: DEMO_CONCURRENCY
+        value: "4"
       - key: PYTHON_VERSION
         value: 3.14.3

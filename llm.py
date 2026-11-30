@@ -17,6 +17,12 @@ EMPTY_MSG = (
     "Hãy tăng LLM_MAX_TOKENS rồi thử lại.]"
 )
 
+RATE_LIMIT_MSG = "Bạn gửi hơi nhanh — demo giới hạn {limit} tin nhắn/phút cho mỗi người. Vui lòng chờ một chút rồi thử lại."
+DAILY_CAP_MSG = (
+    "Demo đã hết lượt dùng miễn phí của hôm nay (giới hạn chung cho mọi người). "
+    "Vui lòng quay lại sau 0h UTC (7h sáng giờ Việt Nam), hoặc tự chạy bản CLI theo README."
+)
+
 
 def content_text(content) -> str:
     """Chuẩn hoá content của Gradio (str, list các part, file...) thành chuỗi."""
@@ -44,21 +50,38 @@ def trim_history(history: list[dict], max_turns: int | None = None) -> list[dict
 
 
 def _is_notice(text: str) -> bool:
-    """Thông báo do app sinh ra (lỗi, quá dài, rỗng) — không phải câu trả lời thật của model."""
+    """Thông báo do app sinh ra (lỗi, quá dài, rỗng, bị giới hạn lượt) — không phải câu trả lời thật của model."""
     return (
         text.startswith(TOO_LONG_MSG.split("{")[0])
         or text.endswith(ERROR_MSG)
         or text == EMPTY_MSG
+        or text.startswith(RATE_LIMIT_MSG.split("{")[0])
+        or text == DAILY_CAP_MSG
     )
 
 
+def _fit_budget(messages: list[dict], budget: int) -> list[dict]:
+    """Bỏ tin cũ nhất tới khi tổng độ dài <= budget; lịch sử luôn bắt đầu bằng tin user."""
+    total = sum(len(m["content"]) for m in messages)
+    start = 0
+    while start < len(messages) and (total > budget or messages[start]["role"] != "user"):
+        total -= len(messages[start]["content"])
+        start += 1
+    return messages[start:]
+
+
 def build_messages(system: str, history: list[dict], message: str) -> list[dict]:
-    """system + lịch sử đã lọc (chỉ user/assistant, content là chuỗi) + câu hỏi mới."""
-    limit = CONFIG["max_input_chars"]
+    """system (bỏ qua nếu rỗng) + lịch sử đã lọc (chỉ user/assistant, content là chuỗi) + câu hỏi mới."""
+    limits = {"user": CONFIG["max_input_chars"], "assistant": CONFIG["max_assistant_chars"]}
+    # history do client gửi lên có thể dài tuỳ ý: chỉ xét phần đuôi đủ cho N lượt (dư chỗ cho
+    # các lượt bị lọc vì là thông báo lỗi) thay vì duyệt cả danh sách.
+    raw_cap = max(CONFIG["max_history_turns"], 0) * 8
     clean: list[dict] = []
-    for m in history:
+    for m in history[-raw_cap:] if raw_cap else []:
+        if not isinstance(m, dict):
+            continue
         role = m.get("role")
-        if role not in ("user", "assistant"):
+        if role not in limits:
             continue
         text = content_text(m.get("content"))
         if not text:
@@ -68,11 +91,13 @@ def build_messages(system: str, history: list[dict], message: str) -> list[dict]
             if clean and clean[-1]["role"] == "user":
                 clean.pop()
             continue
-        # history do client gửi lên: cắt từng tin để không thể nhét payload khổng lồ
-        clean.append({"role": role, "content": text[:limit]})
+        # cắt từng tin để không thể nhét payload khổng lồ; câu trả lời được phép dài hơn câu hỏi
+        clean.append({"role": role, "content": text[: limits[role]]})
+    # system rỗng (vd. `--system ""`) = không gửi system message, thay vì gửi một tin rỗng
+    head = [{"role": "system", "content": system}] if system and system.strip() else []
     return [
-        {"role": "system", "content": system},
-        *trim_history(clean),
+        *head,
+        *_fit_budget(trim_history(clean), CONFIG["max_history_chars"]),
         {"role": "user", "content": message},
     ]
 
