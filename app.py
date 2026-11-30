@@ -30,6 +30,18 @@ log = logging.getLogger("chatbot")
 limiter = DemoLimiter(CONFIG["demo_rate_limit_per_min"], CONFIG["demo_daily_cap"])
 
 
+def _log_ip_headers(request) -> None:
+    """TEMPORARY: log hashed IP-related headers to see what Render forwards."""
+    import hashlib
+    h = getattr(request, "headers", None) or {}
+    def tag(v):
+        return ",".join(hashlib.sha256(x.strip().encode()).hexdigest()[:6] for x in v.split(",")) if v else "-"
+    host = getattr(getattr(request, "client", None), "host", "") or ""
+    log.info("ipdebug xff=%s true-client-ip=%s cf-connecting-ip=%s x-real-ip=%s peer=%s",
+                tag(h.get("x-forwarded-for", "")), tag(h.get("true-client-ip", "")),
+                tag(h.get("cf-connecting-ip", "")), tag(h.get("x-real-ip", "")), tag(host))
+
+
 def respond(message, history: list[dict], request: gr.Request = None):
     message = content_text(message).strip()
     if not message:
@@ -37,6 +49,7 @@ def respond(message, history: list[dict], request: gr.Request = None):
     if len(message) > CONFIG["max_input_chars"]:
         yield TOO_LONG_MSG.format(limit=CONFIG["max_input_chars"])
         return
+    _log_ip_headers(request)
     blocked = limiter.check(client_ip(request))
     if blocked:
         log.warning("request blocked: %s limit", blocked)
