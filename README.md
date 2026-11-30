@@ -92,6 +92,8 @@ Deploy public (Render free — xem `render.yaml`):
 > 🟢 **Demo live: https://chatbot-cli.onrender.com/** — mở là chat được ngay.
 > (Server free sleep sau ~15 phút không dùng — lần mở đầu chờ ~50s.)
 
+![Demo web Gradio trên Render](docs/screenshot.png)
+
 ```
 $ python chat.py
 [backend: http://localhost:11434/v1 | model: qwen3.5:9b]
@@ -111,7 +113,7 @@ Bot: Tên của bạn là **Nam** ạ! Tôi đã nhớ rõ rồi đấy, Nam ơi
 - [x] Lịch sử hội thoại giữ đúng ("câu trước tôi hỏi gì?")
 - [x] Demo URL hoạt động, gửi được cho bạn bè xem — **https://chatbot-cli.onrender.com/** (đã test API trả lời đúng qua URL public)
 - [x] README có hướng dẫn chạy
-- [ ] Ảnh chụp UI demo *(bổ sung sau — demo đã live)*
+- [x] Ảnh chụp UI demo (`docs/screenshot.png`, chụp từ demo live)
 - [x] Không hard-code API key (key chỉ nằm trong `.env` gitignored / Environment của Render)
 
 ## 🧪 Test
@@ -132,6 +134,7 @@ chatbot-cli/
 ├── limits.py            # chống lạm dụng demo: rate limit theo IP + trần request/ngày
 ├── render.yaml          # Render Blueprint (New -> Blueprint)
 ├── tests/               # pytest: llm, app.respond, chat loop, config, limits
+├── docs/screenshot.png  # ảnh chụp demo web
 ├── pytest.ini
 ├── requirements.txt     # openai, gradio>=6.0,<7, python-dotenv
 ├── requirements-dev.txt # -r requirements.txt + pytest
