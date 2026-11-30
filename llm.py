@@ -17,6 +17,12 @@ EMPTY_MSG = (
     "Hãy tăng LLM_MAX_TOKENS rồi thử lại.]"
 )
 
+RATE_LIMIT_MSG = "Bạn gửi hơi nhanh — demo giới hạn {limit} tin nhắn/phút cho mỗi người. Vui lòng chờ một chút rồi thử lại."
+DAILY_CAP_MSG = (
+    "Demo đã hết lượt dùng miễn phí của hôm nay (giới hạn chung cho mọi người). "
+    "Vui lòng quay lại sau 0h UTC (7h sáng giờ Việt Nam), hoặc tự chạy bản CLI theo README."
+)
+
 
 def content_text(content) -> str:
     """Chuẩn hoá content của Gradio (str, list các part, file...) thành chuỗi."""
@@ -44,11 +50,13 @@ def trim_history(history: list[dict], max_turns: int | None = None) -> list[dict
 
 
 def _is_notice(text: str) -> bool:
-    """Thông báo do app sinh ra (lỗi, quá dài, rỗng) — không phải câu trả lời thật của model."""
+    """Thông báo do app sinh ra (lỗi, quá dài, rỗng, bị giới hạn lượt) — không phải câu trả lời thật của model."""
     return (
         text.startswith(TOO_LONG_MSG.split("{")[0])
         or text.endswith(ERROR_MSG)
         or text == EMPTY_MSG
+        or text.startswith(RATE_LIMIT_MSG.split("{")[0])
+        or text == DAILY_CAP_MSG
     )
 
 

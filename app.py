@@ -10,8 +10,11 @@ from urllib.parse import urlparse
 import gradio as gr
 
 from config import CONFIG
+from limits import RATE_LIMITED, DemoLimiter, client_ip
 from llm import (
+    DAILY_CAP_MSG,
     ERROR_MSG,
+    RATE_LIMIT_MSG,
     TOO_LONG_MSG,
     build_messages,
     content_text,
@@ -23,12 +26,25 @@ logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name
 log = logging.getLogger("chatbot")
 
 
-def respond(message, history: list[dict]):
+# Demo public trên Render dùng API trả phí → chặn spam/lạm dụng (xem limits.py)
+limiter = DemoLimiter(CONFIG["demo_rate_limit_per_min"], CONFIG["demo_daily_cap"])
+
+
+def respond(message, history: list[dict], request: gr.Request = None):
     message = content_text(message).strip()
     if not message:
         return
     if len(message) > CONFIG["max_input_chars"]:
         yield TOO_LONG_MSG.format(limit=CONFIG["max_input_chars"])
+        return
+    blocked = limiter.check(client_ip(request))
+    if blocked:
+        log.warning("request blocked: %s limit", blocked)
+        yield (
+            RATE_LIMIT_MSG.format(limit=limiter.per_minute)
+            if blocked == RATE_LIMITED
+            else DAILY_CAP_MSG
+        )
         return
     messages = build_messages(CONFIG["system"], history, message)
     partial = ""

@@ -59,5 +59,9 @@ CONFIG = {
     "max_assistant_chars": _int("LLM_MAX_ASSISTANT_CHARS", 16000),  # mỗi câu trả lời trong lịch sử
     "max_history_chars": _int("LLM_MAX_HISTORY_CHARS", 64000),  # tổng lịch sử gửi kèm
     "max_history_turns": _int("LLM_MAX_HISTORY_TURNS", 20),
+    # Chỉ áp dụng cho demo web (app.py); 0 = tắt
+    "demo_rate_limit_per_min": _int("DEMO_RATE_LIMIT_PER_MIN", 10, minimum=0),  # mỗi IP
+    "demo_daily_cap": _int("DEMO_DAILY_CAP", 500, minimum=0),  # toàn server, reset 0h UTC
+    "demo_concurrency": _int("DEMO_CONCURRENCY", 4),  # số request xử lý song song
 }
 CONFIG["reasoning_effort"] = _reasoning_effort(CONFIG["base_url"])
